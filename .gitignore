@@ -1,0 +1,32 @@
+
+# Ignora o arquivo de variáveis de ambiente
+.env
+
+# Ignora pastas de ambientes virtuais
+venv/
+.venv/
+env/
+
+# Arquivos de cache e de compilação
+__pycache__/
+*.pyc
+
+# Logs e outputs
+*.log
+dist/
+build/
+
+# Notebooks Jupyter e arquivos de checkpoint
+*.ipynb
+.ipynb_checkpoints/
+
+#Notebooks .gdoc
+*.gdoc
+
+# Arquivos de atalho do sistema (Windows)
+*.lnk
+
+# IDEs e editores (opcional)
+.vscode/
+.idea/
+*.swp

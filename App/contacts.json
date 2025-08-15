@@ -1,0 +1,10 @@
+{
+  "pedro": {
+    "numero": "+55XXXXXXXXXXX",
+    "apikey": "API_KEY_DO_PEDRO"
+  },
+  "ana": {
+    "numero": "+55YYYYYYYYYYY",
+    "apikey": "API_KEY_DA_ANA"
+  }
+}
