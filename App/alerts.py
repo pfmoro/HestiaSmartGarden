@@ -4,8 +4,10 @@ import csv
 import os
 import requests
 from dotenv import load_dotenv
-from datetime import datetime
+from datetime import datetime, timedelta
 import llm_personalizer
+import data_collector
+import pandas as pd
 
 # Definir o caminho base para resolver paths relativos
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -20,59 +22,45 @@ LIMITE_INF_SOLPLENO = float(os.getenv("LIMITE_INF_SOLPLENO"))
 
 def get_horas_sol_thingspeak():
     """
-    Busca os dados de luminosidade das últimas 24 horas no ThingSpeak,
+    Busca o histórico de dados de luminosidade do ThingSpeak para as últimas 24 horas,
     calcula o número de horas de sol pleno.
 
     Returns:
-        float: horas_sol ou 0 em caso de erro.
+        tuple: (horas_sol, intervalo_medio_minutos) ou (0, 0) em caso de erro.
     """
-    if not all([THINGSPEAK_CHANNEL_ID, THINGSPEAK_READ_API_KEY, FIELD_LUMINOSIDADE]):
-        print("Erro: Variáveis de ambiente do ThingSpeak não configuradas.")
-        return 0, 0
+    # Usar a nova função do data_collector para obter o histórico como DataFrame
+    df_historico = pd.DataFrame(data_collector.get_historical())
 
-    url = (
-        f"https://api.thingspeak.com/channels/{THINGSPEAK_CHANNEL_ID}/fields/{FIELD_LUMINOSIDADE}.json?"
-        f"api_key={THINGSPEAK_READ_API_KEY}&results=8000"
-    )
-
-    try:
-        response = requests.get(url)
-        response.raise_for_status()
-        data = response.json()
-    except requests.exceptions.RequestException as e:
-        print(f"Erro ao acessar a API do ThingSpeak: {e}")
+    if df_historico is None or df_historico.empty:
+        print("Aviso: Nenhuma leitura histórica encontrada ou erro ao obter os dados.")
         return 0, 0
-    except json.JSONDecodeError:
-        print("Erro: Resposta da API não é um JSON válido.")
-        return 0, 0
+    
+    # Filtra os dados das últimas 24 horas
+    agora = datetime.utcnow().replace(microsecond=0)
+    ultima_24h = agora - timedelta(hours=24)
+    df_filtrado = df_historico[df_historico['created_at'] >= ultima_24h].copy()
 
-    feeds = data.get('feeds', [])
-    if not feeds:
+    if df_filtrado.empty:
         print("Aviso: Nenhuma leitura encontrada nas últimas 24 horas.")
         return 0, 0
-
-    count_sol_pleno = 0
-    primeira_data = datetime.strptime(feeds[0]['created_at'], '%Y-%m-%dT%H:%M:%SZ')
-    ultima_data = datetime.strptime(feeds[-1]['created_at'], '%Y-%m-%dT%H:%M:%SZ')
-
-    for feed in feeds:
-        try:
-            luminosidade = float(feed[f'field{FIELD_LUMINOSIDADE}'])
-            if luminosidade >= LIMITE_INF_SOLPLENO:
-                count_sol_pleno += 1
-        except (ValueError, KeyError) as e:
-            print(f"Aviso: Dado de luminosidade inválido. Detalhes: {e}")
-            continue
-
-    delta_tempo = ultima_data - primeira_data
-    if len(feeds) > 1:
-        intervalo_medio_segundos = delta_tempo.total_seconds() / (len(feeds) - 1)
+    
+    # Converte 'luminosidade' para numérico, tratando valores inválidos
+    df_filtrado['luminosidade'] = pd.to_numeric(df_filtrado['luminosidade'], errors='coerce')
+    
+    # Conta as leituras com sol pleno
+    count_sol_pleno = df_filtrado[df_filtrado['luminosidade'] >= LIMITE_INF_SOLPLENO].shape[0]
+    
+    # Calcula o intervalo médio de tempo
+    if len(df_filtrado) > 1:
+        diferencas_tempo = df_filtrado['created_at'].diff().dropna()
+        intervalo_medio_segundos = diferencas_tempo.mean().total_seconds()
         intervalo_medio_minutos = intervalo_medio_segundos / 60
     else:
         intervalo_medio_minutos = 0
 
+    # Calcula as horas totais de sol pleno
     horas_sol = (count_sol_pleno * intervalo_medio_minutos) / 60
-
+    
     return horas_sol, intervalo_medio_minutos
 
 def generate_alerts_plantas(dados_json, config_plantas_csv):

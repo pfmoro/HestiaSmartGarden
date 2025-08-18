@@ -1,18 +1,19 @@
 # utils.py
 import csv
-import json
 import datetime
 import requests
 import os
 from dotenv import load_dotenv
 
+# -*- coding: latin-1 -*-
+
 # Definir o caminho base para resolver paths relativos
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 
-# Carrega as variáveis de ambiente do arquivo .env (na pasta pai)
+# Carregar variáveis do .env (na pasta pai)
 load_dotenv(dotenv_path=os.path.join(BASE_DIR, '..', '.env'))
 
-ARQUIVO_LEMBRETES = os.getenv("ARQUIVO_LEMBRETES")
+ARQUIVO_SENT_ALERTS = os.path.join(BASE_DIR, "sent_alerts.csv")
 DELTA_MINUTOS = int(os.getenv("DELTA_MINUTOS"))
 
 def send_whatsapp_message(phone_number, message, api_key):
@@ -26,34 +27,52 @@ def send_whatsapp_message(phone_number, message, api_key):
     except Exception as e:
         print(f"⚠️ Exceção: {e}")
 
-def deve_enviar(data_str, hora_str):
+def deve_enviar_agora(horario_alerta_str):
+    """
+    Verifica se o horário de alerta está dentro do delta de tempo atual.
+    Retorna True se sim, False caso contrário.
+    """
     agora = datetime.datetime.now()
-    evento = datetime.datetime.strptime(f"{data_str} {hora_str}", "%Y-%m-%d %H:%M")
-    diferenca = (evento - agora).total_seconds() / 60
+    horario_agora = agora.strftime("%H:%M")
+
+    # Calcula a diferença em minutos
+    hora_evento = datetime.datetime.strptime(horario_alerta_str, "%H:%M")
+    hora_agora = datetime.datetime.strptime(horario_agora, "%H:%M")
+    
+    diferenca = (hora_agora - hora_evento).total_seconds() / 60
+    
     return 0 <= diferenca <= DELTA_MINUTOS
 
-def processar_lembretes(user_configs):
+def ja_foi_enviado_hoje(destinatario, horario_alerta_str):
     """
-    Processa lembretes do arquivo CSV e envia mensagens para os usuários.
-    Recebe as configurações de usuário como um argumento.
+    Verifica se o alerta para o destinatário e horário já foi enviado hoje.
     """
-    lembretes_enviados = []
-    
-    with open(ARQUIVO_LEMBRETES, newline='', encoding='utf-8') as f:
-        reader = csv.DictReader(f, delimiter="|")
-        for linha in reader:
-            data = linha["data"]
-            hora = linha["hora"]
-            nome_dest = linha["destinatario"]
-            mensagem_lembrete = linha["mensagem"]
+    if not os.path.exists(ARQUIVO_SENT_ALERTS):
+        return False
+        
+    agora_str = datetime.datetime.now().strftime("%Y-%m-%d")
 
-            if deve_enviar(data, hora):
-                user = next((item for item in user_configs if item["Nome"] == nome_dest), None)
-                if user:
-                    print(f"🕒 Lembrete agendado para {nome_dest}: {mensagem_lembrete}")
-                    send_whatsapp_message(user['Telefone_Celular'], mensagem_lembrete, user['Callmebot_API_Key'])
-                    lembretes_enviados.append(f"Lembrete para {nome_dest} em {data} {hora}")
-                else:
-                    print(f"⚠️ Aviso: Destinatário '{nome_dest}' não encontrado na configuração de usuários.")
+    # Use encoding 'latin-1' para ler o arquivo
+    with open(ARQUIVO_SENT_ALERTS, 'r', newline='', encoding='latin-1') as f:
+        reader = csv.DictReader(f, delimiter='|')
+        for linha in reader:
+            if linha['data'] == agora_str and \
+               linha['hora'] == horario_alerta_str and \
+               linha['destinatario'] == destinatario:
+                return True
+    return False
+
+def log_alerta_enviado(destinatario, horario_alerta_str):
+    """
+    Registra o envio de um alerta no arquivo de log.
+    """
+    agora = datetime.datetime.now()
+    data_str = agora.strftime("%Y-%m-%d")
     
-    return lembretes_enviados
+    header_exists = os.path.exists(ARQUIVO_SENT_ALERTS) and os.path.getsize(ARQUIVO_SENT_ALERTS) > 0
+    # Use encoding 'latin-1' para escrever no arquivo
+    with open(ARQUIVO_SENT_ALERTS, 'a', newline='', encoding='latin-1') as f:
+        writer = csv.writer(f, delimiter='|')
+        if not header_exists:
+            writer.writerow(['data', 'hora', 'destinatario'])
+        writer.writerow([data_str, horario_alerta_str, destinatario])

@@ -1,3 +1,2 @@
-Nome|Temperatura_Ideal|Temperatura_Calor|Temperatura_Frio|Telefone_Celular|Callmebot_API_Key
-Jack|23|28|15|5511998986534|SUA_API_KEY_AQUI
-Jill|25|30|20|5511998987543|OUTRA_API_KEY_AQUI
+Nome|Temperatura_Ideal|Temperatura_Calor|Temperatura_Frio|Horarios_Alerta|Telefone_Celular|Callmebot_API_Key
+Pedro|23|28|15|08:00,14:58,18:00|5512997007076|3367751

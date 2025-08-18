@@ -75,6 +75,63 @@ def obter_dados_ambiente():
     else:
         print("Fonte de dados inválida. Por favor, configure DADOS_AMBIENTE_SOURCE no .env para 'thingspeak' ou 'network'.")
         return None
+    
+def get_historical(n=8000):
+    """
+    Obtém o histórico de leituras do ThingSpeak e retorna em formato tabular.
+
+    Args:
+        n (int): O número de leituras a serem obtidas (padrão: 8000).
+
+    Returns:
+        list of dicts: Lista de dicionários com os dados históricos ou None em caso de erro.
+    """
+    channel_id = os.getenv("THINGSPEAK_CHANNEL_ID")
+    api_key = os.getenv("THINGSPEAK_READ_API_KEY")
+
+    if not all([channel_id, api_key]):
+        print("Erro: Variáveis de ambiente do ThingSpeak não configuradas.")
+        return None
+
+    url = f"https://api.thingspeak.com/channels/{channel_id}/feeds.json"
+    params = {
+        "results": n,
+        "api_key": api_key
+    }
+
+    try:
+        response = requests.get(url, params=params, timeout=10)
+        response.raise_for_status()
+        data = response.json()
+        
+        # Mapeia os nomes dos campos para os 'field' da API
+        field_names = {
+            'field1': 'temperatura',
+            'field2': 'umidade',
+            'field3': 'luminosidade',
+            'field4': 'umidade_solo',
+            'field5': 'estado_chuva'
+        }
+        
+        feeds = data.get('feeds', [])
+        historical_data = []
+        for feed in feeds:
+            row = {}
+            for key, value in feed.items():
+                if key in field_names:
+                    row[field_names[key]] = value
+                else:
+                    row[key] = value
+            historical_data.append(row)
+
+        return historical_data
+        
+    except requests.exceptions.RequestException as e:
+        print(f"Erro ao acessar a API do ThingSpeak: {e}")
+        return None
+    except json.JSONDecodeError:
+        print("Erro: Resposta da API não é um JSON válido.")
+        return None
 
 # main.py (Exemplo de como usar)
 # import data_collector

@@ -30,3 +30,11 @@ build/
 .vscode/
 .idea/
 *.swp
+
+# Arquivos de Configuração do Usuário e da Planta
+config_users.csv
+config_plantas.csv
+
+# Arquivos de Dados e Logs
+dados_completos.json
+app.log
