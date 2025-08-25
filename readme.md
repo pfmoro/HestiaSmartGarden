@@ -110,6 +110,8 @@ A nova estrutura de pastas centraliza a maior parte da lógica na pasta `app/`, 
     # --- Configurações dos LLMs ---
     # Chave para o modelo Gemini
     GEMINI_API_KEY=
+    #Snapshot do modelo Gemini que será chamado, gemini-2.0-flash é o padrão
+    GEMINI_MODEL=
     # Nome do modelo Ollama a ser usado (ex: 'llama3', 'mistral').
     # 'llama3' é o padrão se não for especificado.
     OLLAMA_MODEL=

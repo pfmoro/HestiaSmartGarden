@@ -14,6 +14,7 @@ BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 load_dotenv(dotenv_path=os.path.join(BASE_DIR, '..', '.env'))
 
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
+GEMINI_MODEL = os.getenv("GEMINI_MODEL","gemini-2.0-flash")
 OLLAMA_MODEL = os.getenv("OLLAMA_MODEL", "llama3")
 
 # Prompt padrão para o sistema, usado como fallback
@@ -44,8 +45,9 @@ prompt_template = ChatPromptTemplate.from_messages([
 
 def call_gemini(state):
     """Nó do LangGraph para chamar o Gemini como modelo primário."""
+
     try:
-        model = ChatGoogleGenerativeAI(model="gemini-pro", google_api_key=GEMINI_API_KEY)
+        model = ChatGoogleGenerativeAI(model=GEMINI_MODEL, google_api_key=GEMINI_API_KEY)
         chain = prompt_template | model
         response = chain.invoke(state)
         return {"response": response.content, "used_llm": "Gemini"}

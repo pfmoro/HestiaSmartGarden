@@ -4,7 +4,7 @@ import csv
 import os
 import requests
 from dotenv import load_dotenv
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta,timezone
 import llm_personalizer
 import data_collector
 import pandas as pd
@@ -31,12 +31,15 @@ def get_horas_sol_thingspeak():
     # Usar a nova função do data_collector para obter o histórico como DataFrame
     df_historico = pd.DataFrame(data_collector.get_historical())
 
+    # Ajusta formato de string para datetime
+    df_historico['created_at']=pd.to_datetime(df_historico['created_at'], errors='coerce')
+
     if df_historico is None or df_historico.empty:
         print("Aviso: Nenhuma leitura histórica encontrada ou erro ao obter os dados.")
         return 0, 0
     
     # Filtra os dados das últimas 24 horas
-    agora = datetime.utcnow().replace(microsecond=0)
+    agora = datetime.utcnow().replace(tzinfo=timezone.utc)
     ultima_24h = agora - timedelta(hours=24)
     df_filtrado = df_historico[df_historico['created_at'] >= ultima_24h].copy()
 
